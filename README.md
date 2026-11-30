@@ -3,7 +3,9 @@
 특정 키워드의 최신 네이버 뉴스를 자동으로 검색하고, Google Gemini AI를 통해 핵심만 3줄로 요약하여 지정된 이메일로 전송해 주는 자동화 파이썬 스크립트입니다.
 
 ##스크린샷
-
+<img width="1272" height="828" alt="스크린샷 2026-11-30 102109" src="https://github.com/user-attachments/assets/a0966df3-c3e7-4aa4-9ef0-c3c172b3128c" />
+<img width="1222" height="750" alt="스크린샷 2026-11-30 102133" src="https://github.com/user-attachments/assets/4ac3fd4b-fed6-4314-9467-f30a0ca7b499" />
+<img width="1232" height="748" alt="스크린샷 2026-11-30 102152" src="https://github.com/user-attachments/assets/4d240a9f-e4a5-4c88-bcc6-c69082bf5ba3" />
 <img width="617" height="55" alt="스크린샷 2026-07-25 215759" src="https://github.com/user-attachments/assets/ebc45454-45ce-42b9-996c-cc3d945fc380" />
 <img width="1332" height="491" alt="스크린샷 2026-07-25 220000" src="https://github.com/user-attachments/assets/b0c33e37-1009-4261-85b6-3b4fbb70b737" />
 
