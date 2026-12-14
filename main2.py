@@ -57,16 +57,23 @@ def get_article_text(url):
 
 
 # ---------------------------------------------------------
-# 3. Gemini 3줄 요약 함수
+# 3. Gemini 금융·투자 판단형 3줄 요약 함수
 # ---------------------------------------------------------
-def summarize_text_with_gemini(text):
+def summarize_text_with_gemini(text, keyword):
     if not text:
         return "기사 본문을 불러오지 못해 요약할 수 없습니다."
 
     try:
         prompt = (
-            "너는 뉴스 기사 요약 전문가야. 다음 기사 본문을 반드시 '3줄'로"
-            f" 요약해줘.\n\n[기사 본문]\n{text}"
+            f"너는 한국 자본시장과 기업 재무제표·공시에 정통한 애널리스트야. "
+            f"아래 '{keyword}' 관련 뉴스 기사를 투자 의사결정에 바로 활용할 수 있도록 "
+            "반드시 정확히 3줄(번호 1, 2, 3)로 요약해줘.\n\n"
+            "[출력 형식]\n"
+            "1. 핵심 사실 및 수치: 관련 기업·기관, 공시·정책 내용, 핵심 금액·비율·일정을 구체적으로 명시\n"
+            "2. 재무·거시 영향: 기업의 실적·현금흐름·재무건전성(또는 시장 금리·유동성·업황)에 미치는 긍정/부정적 파급 효과\n"
+            "3. 투자자 체크포인트: 주가·수급 관점의 핵심 모멘텀 및 추가로 확인해야 할 리스크 요인\n\n"
+            "※ 불필요한 인사말이나 서론 없이 1~3번 항목만 간결하고 객관적인 문체로 작성할 것.\n\n"
+            f"[기사 본문]\n{text}"
         )
 
         response = client.models.generate_content(
@@ -97,7 +104,7 @@ def send_email(message_body, keyword):
 
     kr_time = datetime.now(ZoneInfo("Asia/Seoul"))
     current_time_kr = kr_time.strftime("%Y-%m-%d %H:%M")
-    subject = f"{current_time_kr} Keyword : {keyword}"
+    subject = f"{current_time_kr} [금융 브리핑] Keyword : {keyword}"
 
     msg = MIMEMultipart()
     msg["From"] = sender_email
@@ -129,7 +136,8 @@ def send_email(message_body, keyword):
 # 5. 메인 실행부
 # ---------------------------------------------------------
 if __name__ == "__main__":
-    keyword = "부동산"  # 원하는 키워드 작성
+    # 기본 키워드는 '공시' (필요 시 '금리'로 변경하거나 환경변수 NEWS_KEYWORD 설정)
+    keyword = os.environ.get("NEWS_KEYWORD", "공시")
     enc_text = urllib.parse.quote(keyword)
     url = (
         f"https://openapi.naver.com/v1/search/news?query={enc_text}"
@@ -154,7 +162,7 @@ if __name__ == "__main__":
     if rescode == 200:
         cnt = 1
         data = json.loads(response_body.decode("utf-8"))
-        total = "=== [AI 기술] 네이버 뉴스 3줄 요약 (Powered by Gemini) ===\n\n"
+        total = f"=== [금융·투자 브리핑] '{keyword}' 뉴스 3줄 요약 (Powered by Gemini) ===\n\n"
 
         for item in data.get("items", []):
             clean_title = re.sub(r"<[^>]*>", "", item["title"])
@@ -167,9 +175,9 @@ if __name__ == "__main__":
                 total += f"링크: {news_link}\n"
 
                 article_body = get_article_text(news_link)
-                summary = summarize_text_with_gemini(article_body)
-                print("[3줄 요약]")
-                total += "[3줄 요약]\n"
+                summary = summarize_text_with_gemini(article_body, keyword)
+                print("[투자 분석 3줄 요약]")
+                total += "[투자 분석 3줄 요약]\n"
                 print(summary)
                 total += summary + "\n\n"
 
@@ -183,6 +191,6 @@ if __name__ == "__main__":
             print(total)
             send_email(total, keyword)
         else:
-            print("요약할 수 있는 네이버 뉴스(n.news.naver.com) 기사가 검색되지 않았습니다.")
+            print(f"'{keyword}' 관련 요약할 수 있는 네이버 뉴스(n.news.naver.com) 기사가 검색되지 않았습니다.")
     else:
         print(f"Error Code: {rescode}")
