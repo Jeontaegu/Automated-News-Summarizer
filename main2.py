@@ -1,17 +1,23 @@
 from datetime import datetime
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 import getpass
 import json
 import os
 import re
 import smtplib
+import urllib.error
 import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo
+
 from bs4 import BeautifulSoup
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+from dotenv import load_dotenv
 from google import genai
 import requests
+
+# 로컬 실행 시 .env 파일 자동 로드 (GitHub Actions 환경에서는 무시되고 Secrets 사용)
+load_dotenv()
 
 # ---------------------------------------------------------
 # 1. API 키 세팅 (환경변수에서 로드)
@@ -26,7 +32,7 @@ if not all([NAVER_CLIENT_ID, NAVER_CLIENT_SECRET, GEMINI_API_KEY]):
         " 설정되지 않았습니다."
     )
 
-# Gemini API 클라이언트 설정
+# Gemini API 클라이언트 초기화
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 
@@ -37,6 +43,7 @@ def get_article_text(url):
     headers = {"User-Agent": "Mozilla/5.0"}
     try:
         res = requests.get(url, headers=headers, timeout=10)
+        res.raise_for_status()
         soup = BeautifulSoup(res.text, "html.parser")
 
         # 네이버 뉴스 본문이 담긴 id (dic_area) 추출
@@ -45,7 +52,7 @@ def get_article_text(url):
             return article.text.strip()
         return None
     except Exception as e:
-        print(f"스크래핑 에러: {e}")
+        print(f"스크래핑 에러 ({url}): {e}")
         return None
 
 
@@ -62,11 +69,11 @@ def summarize_text_with_gemini(text):
             f" 요약해줘.\n\n[기사 본문]\n{text}"
         )
 
-        # google-genai SDK 최신 호출 방식 적용
         response = client.models.generate_content(
-            model="gemini-2.5-flash", contents=prompt
+            model="gemini-3.5-flash",
+            contents=prompt,
         )
-        return response.text
+        return response.text.strip() if response.text else "요약 결과가 비어 있습니다."
 
     except Exception as e:
         return f"요약 중 오류 발생: {e}"
@@ -78,7 +85,6 @@ def summarize_text_with_gemini(text):
 def send_email(message_body, keyword):
     print("=== 이메일 전송 프로그램 ===")
 
-    # 환경변수가 있으면 사용하고, 없으면 로컬 터미널에서 직접 입력받음 (GitHub Actions 호환)
     sender_email = os.environ.get("SENDER_EMAIL") or input(
         "보내는 사람의 Gmail 주소: "
     )
@@ -124,23 +130,33 @@ def send_email(message_body, keyword):
 # ---------------------------------------------------------
 if __name__ == "__main__":
     keyword = "부동산"  # 원하는 키워드 작성
-    encText = urllib.parse.quote(keyword)
-    url = f"https://openapi.naver.com/v1/search/news?query={encText}&display=100&start=1&sort=sim"
+    enc_text = urllib.parse.quote(keyword)
+    url = (
+        f"https://openapi.naver.com/v1/search/news?query={enc_text}"
+        "&display=100&start=1&sort=sim"
+    )
 
     request = urllib.request.Request(url)
     request.add_header("X-Naver-Client-Id", NAVER_CLIENT_ID)
     request.add_header("X-Naver-Client-Secret", NAVER_CLIENT_SECRET)
 
-    response = urllib.request.urlopen(request)
-    rescode = response.getcode()
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            rescode = response.getcode()
+            response_body = response.read()
+    except urllib.error.HTTPError as e:
+        print(f"네이버 API HTTP 오류: {e.code} - {e.reason}")
+        raise
+    except urllib.error.URLError as e:
+        print(f"네트워크 연결 오류: {e.reason}")
+        raise
 
     if rescode == 200:
         cnt = 1
-        response_body = response.read()
         data = json.loads(response_body.decode("utf-8"))
-        total = "=== [AI 기술] 네이버 뉴스 3줄 요약 (Powered by Gemini) ===\n"
+        total = "=== [AI 기술] 네이버 뉴스 3줄 요약 (Powered by Gemini) ===\n\n"
 
-        for item in data["items"]:
+        for item in data.get("items", []):
             clean_title = re.sub(r"<[^>]*>", "", item["title"])
             news_link = item["link"]
 
@@ -155,7 +171,7 @@ if __name__ == "__main__":
                 print("[3줄 요약]")
                 total += "[3줄 요약]\n"
                 print(summary)
-                total += summary + "\n"
+                total += summary + "\n\n"
 
                 cnt += 1
                 print("-" * 60)
@@ -163,7 +179,10 @@ if __name__ == "__main__":
             if cnt == 4:
                 break
 
-        print(total)
-        send_email(total, keyword)
+        if cnt > 1:
+            print(total)
+            send_email(total, keyword)
+        else:
+            print("요약할 수 있는 네이버 뉴스(n.news.naver.com) 기사가 검색되지 않았습니다.")
     else:
-        print("Error Code:" + str(rescode))
+        print(f"Error Code: {rescode}")
