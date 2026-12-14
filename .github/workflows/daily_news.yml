@@ -36,5 +36,5 @@ jobs:
           SENDER_EMAIL: ${{ secrets.SENDER_EMAIL }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           RECEIVER_EMAIL: ${{ secrets.RECEIVER_EMAIL }}
-          SEARCH_KEYWORD: "부동산" # 원하는 검색 키워드 지정
-        run: python main.py
+          
+        run: python main2.py
