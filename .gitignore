@@ -1,0 +1,21 @@
+# 환경변수 파일 (API 키 및 비밀번호 보호)
+.env
+.env.*
+
+# Python 캐시 및 가상환경
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+
+# IDE 및 OS 설정 파일
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+git add .gitignore
+git commit -m "Add .gitignore to exclude .env and cache files"
+git push
